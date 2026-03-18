@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Claude — Kiểm tra sự cố</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root[data-theme="dark"]{
+  --bg:#0f0f13;--bg2:#18181f;--bg3:#22222c;--border:#2e2e3a;
+  --text:#f0f0f5;--muted:#888899;--subtle:#3a3a4a;
+  --accent:#D97757;--ok:#22c55e;--warn:#f59e0b;--danger:#ef4444;--info:#3b82f6;
+  --shadow:0 2px 16px rgba(0,0,0,.45);
+}
+:root[data-theme="light"]{
+  --bg:#f4f4f0;--bg2:#fff;--bg3:#f0efe8;--border:#e0dfd8;
+  --text:#1a1a20;--muted:#777788;--subtle:#dddde8;
+  --accent:#D97757;--ok:#16a34a;--warn:#d97706;--danger:#dc2626;--info:#2563eb;
+  --shadow:0 2px 12px rgba(0,0,0,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* NAV */
+nav{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 1.5rem;display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:0;z-index:100;}
+.nav-l{display:flex;align-items:center;gap:12px;}
+.logo{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;}
+.nav-title{font-size:16px;font-weight:700;}
+.nav-title em{color:var(--accent);font-style:normal;}
+.nav-r{display:flex;align-items:center;gap:10px;}
+.live-wrap{display:flex;align-items:center;gap:5px;}
+.ldot{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:blink 2s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.llabel{font-size:12px;color:var(--muted);}
+.btn{background:var(--bg3);border:1px solid var(--border);color:var(--muted);padding:5px 12px;border-radius:8px;cursor:pointer;font-size:13px;transition:all .15s;}
+.btn:hover{color:var(--text);}
+
+/* WRAP */
+.wrap{max-width:880px;margin:0 auto;padding:2rem 1.5rem 1rem;}
+
+/* HERO */
+.hero{display:flex;align-items:center;gap:16px;background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:20px 24px;margin-bottom:1.25rem;box-shadow:var(--shadow);}
+.hero-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;}
+.hi-ok{background:rgba(34,197,94,.15);} .hi-warn{background:rgba(245,158,11,.15);} .hi-danger{background:rgba(239,68,68,.15);}
+.hero-info h1{font-size:19px;font-weight:700;margin-bottom:3px;}
+.hero-info p{font-size:13px;color:var(--muted);}
+.hero-badge{margin-left:auto;font-size:12px;font-weight:700;padding:7px 16px;border-radius:20px;text-transform:uppercase;letter-spacing:.04em;flex-shrink:0;}
+.hb-ok{background:rgba(34,197,94,.15);color:var(--ok);}
+.hb-warn{background:rgba(245,158,11,.15);color:var(--warn);}
+.hb-danger{background:rgba(239,68,68,.15);color:var(--danger);}
+
+/* STATS */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:1.25rem;}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr);}}
+.stat{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:15px 16px;box-shadow:var(--shadow);}
+.stat-lbl{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px;}
+.stat-val{font-size:22px;font-weight:700;line-height:1.1;}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:3px;}
+.c-ok{color:var(--ok);} .c-warn{color:var(--warn);} .c-danger{color:var(--danger);} .c-info{color:var(--info);}
+
+/* CARD */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:1.25rem;box-shadow:var(--shadow);}
+.card-hd{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.card-hd-title{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;}
+.card-hd-sub{font-size:11px;color:var(--subtle);font-weight:400;}
+
+/* CHART */
+.chart-pad{padding:18px 20px 14px;}
+.chart-wrap{height:175px;position:relative;}
+.chart-note{font-size:11px;color:var(--muted);margin-top:8px;text-align:center;}
+.range-btns{display:flex;gap:4px;}
+.rbtn{background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 9px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;transition:all .15s;white-space:nowrap;}
+.rbtn:hover{color:var(--text);border-color:var(--subtle);}
+.rbtn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+
+/* HEATMAP */
+.heat-pad{padding:16px 20px 18px;}
+.heat-grid{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;}
+.hc{height:26px;border-radius:4px;cursor:default;transition:opacity .15s;position:relative;}
+.hc:hover{opacity:.7;}
+.heat-labels{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;margin-top:3px;}
+.hl{font-size:8px;color:var(--muted);text-align:center;}
+.heat-legend{display:flex;align-items:center;gap:7px;margin-top:10px;}
+.hl-txt{font-size:11px;color:var(--muted);}
+.hl-cells{display:flex;gap:3px;}
+.hl-c{width:13px;height:13px;border-radius:3px;}
+
+/* SERVICES */
+.svc-row{display:flex;align-items:center;padding:13px 20px;border-bottom:1px solid var(--border);gap:12px;transition:background .1s;}
+.svc-row:last-child{border-bottom:none;}
+.svc-row:hover{background:var(--bg3);}
+.svc-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.sd-ok{background:var(--ok);} .sd-warn{background:var(--warn);} .sd-danger{background:var(--danger);animation:blink 1.5s infinite;} .sd-maint{background:var(--info);}
+.svc-name{flex:1;font-size:14px;font-weight:500;}
+.svc-bars{display:flex;gap:2px;}
+.sb{width:3px;height:20px;border-radius:2px;}
+.svc-pct{font-size:12px;color:var(--muted);min-width:44px;text-align:right;}
+.pill{font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;min-width:86px;text-align:center;}
+.p-ok{background:rgba(34,197,94,.12);color:var(--ok);}
+.p-warn{background:rgba(245,158,11,.12);color:var(--warn);}
+.p-danger{background:rgba(239,68,68,.12);color:var(--danger);}
+.p-maint{background:rgba(59,130,246,.12);color:var(--info);}
+
+/* INCIDENTS */
+.inc-item{padding:16px 20px;border-bottom:1px solid var(--border);}
+.inc-item:last-child{border-bottom:none;}
+.inc-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px;}
+.inc-name{font-size:14px;font-weight:600;line-height:1.4;}
+.inc-badge{font-size:10px;font-weight:700;padding:4px 9px;border-radius:20px;text-transform:uppercase;flex-shrink:0;}
+.ib-resolved{background:rgba(34,197,94,.12);color:var(--ok);}
+.ib-monitoring{background:rgba(59,130,246,.12);color:var(--info);}
+.ib-identified{background:rgba(245,158,11,.12);color:var(--warn);}
+.ib-investigating{background:rgba(239,68,68,.12);color:var(--danger);}
+.inc-updates{margin-top:8px;border-left:2px solid var(--border);padding-left:12px;}
+.inc-upd{margin-bottom:8px;}
+.inc-upd:last-child{margin-bottom:0;}
+.inc-upd-label{font-size:11px;font-weight:600;color:var(--muted);}
+.inc-upd-time{font-size:11px;color:var(--subtle);margin-left:6px;}
+.inc-upd-body{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.6;}
+.inc-affected{margin-top:8px;display:flex;flex-wrap:wrap;gap:5px;}
+.aff-tag{font-size:11px;padding:2px 8px;border-radius:12px;background:var(--bg3);color:var(--muted);border:1px solid var(--border);}
+
+/* MAINTENANCE */
+.maint-item{padding:14px 20px;border-bottom:1px solid var(--border);}
+.maint-item:last-child{border-bottom:none;}
+.maint-name{font-size:14px;font-weight:600;margin-bottom:4px;}
+.maint-time{font-size:12px;color:var(--info);margin-bottom:4px;}
+.maint-body{font-size:12px;color:var(--muted);line-height:1.6;}
+
+/* EMPTY */
+.empty{padding:28px 20px;text-align:center;font-size:13px;color:var(--muted);}
+.empty-icon{font-size:26px;margin-bottom:8px;}
+
+/* FOOTER */
+footer{max-width:880px;margin:0 auto;padding:.5rem 1.5rem 2rem;display:flex;justify-content:space-between;align-items:center;}
+footer span{font-size:12px;color:var(--subtle);}
+footer a{font-size:12px;color:var(--accent);text-decoration:none;}
+footer a:hover{text-decoration:underline;}
+
+/* SKEL */
+.skel{background:linear-gradient(90deg,var(--bg3) 25%,var(--border) 50%,var(--bg3) 75%);background-size:200% 100%;animation:sh 1.2s infinite;border-radius:6px;display:inline-block;}
+@keyframes sh{to{background-position:-200% 0}}
+
+/* TOOLTIP */
+.hc-tip{display:none;position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:10px;white-space:nowrap;color:var(--text);z-index:50;pointer-events:none;}
+.hc:hover .hc-tip{display:block;}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-l">
+    <div class="logo">⚡</div>
+    <span class="nav-title">Claude <em>Status</em></span>
+  </div>
+  <div class="nav-r">
+    <div class="live-wrap"><div class="ldot"></div><span class="llabel" id="liveLabel">Live</span></div>
+    <button class="btn" id="themeBtn" onclick="toggleTheme()">🌙 Dark</button>
+  </div>
+</nav>
+
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="hero" id="hero">
+    <div class="hero-icon hi-ok" id="heroIcon">⏳</div>
+    <div class="hero-info">
+      <h1 id="heroTitle">Đang kiểm tra hệ thống...</h1>
+    </div>
+    <div class="hero-badge hb-ok" id="heroBadge" style="opacity:0">—</div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-lbl">Trạng thái</div>
+      <div class="stat-val" id="stStatus"><span class="skel" style="width:70px;height:20px;"></span></div>
+      <div class="stat-sub">Tổng quan</div>
+    </div>
+    <div class="stat">
+      <div class="stat-lbl">Sự cố đang mở</div>
+      <div class="stat-val" id="stInc"><span class="skel" style="width:30px;height:20px;"></span></div>
+      <div class="stat-sub">Active incidents</div>
+    </div>
+    <div class="stat">
+      <div class="stat-lbl">Bảo trì sắp tới</div>
+      <div class="stat-val" id="stMaint"><span class="skel" style="width:30px;height:20px;"></span></div>
+      <div class="stat-sub">Scheduled</div>
+    </div>
+    <div class="stat">
+      <div class="stat-lbl">Cập nhật lúc</div>
+      <div class="stat-val" id="stTime" style="font-size:15px;"><span class="skel" style="width:55px;height:18px;"></span></div>
+      <div class="stat-sub">Mỗi 60 giây</div>
+    </div>
+  </div>
+
+  <!-- CHART — incidents từ API thật -->
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-hd-title" id="chartTitle">Sự cố — 24 giờ qua</span>
+      <div class="range-btns">
+        <button class="rbtn" data-range="1d" onclick="setRange('1d')">24h</button>
+        <button class="rbtn" data-range="7d" onclick="setRange('7d')">7N</button>
+        <button class="rbtn" data-range="15d" onclick="setRange('15d')">15N</button>
+        <button class="rbtn active" data-range="30d" onclick="setRange('30d')">30N</button>
+      </div>
+    </div>
+    <div class="chart-pad">
+      <div class="chart-wrap"><canvas id="incChart"></canvas></div>
+      <div class="chart-note" id="chartNote"></div>
+    </div>
+  </div>
+
+  <!-- HEATMAP — từ incidents thật -->
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-hd-title">Uptime heatmap — 30 ngày</span>
+      <span class="card-hd-sub">Dựa trên lịch sử sự cố thực</span>
+    </div>
+    <div class="heat-pad">
+      <div class="heat-grid" id="heatGrid"></div>
+      <div class="heat-labels" id="heatLabels"></div>
+      <div class="heat-legend">
+        <span class="hl-txt">Ổn định</span>
+        <div class="hl-cells">
+          <div class="hl-c" style="background:var(--ok);opacity:.9"></div>
+          <div class="hl-c" style="background:var(--warn);opacity:.6"></div>
+          <div class="hl-c" style="background:var(--warn);opacity:.9"></div>
+          <div class="hl-c" style="background:var(--danger);opacity:.7"></div>
+          <div class="hl-c" style="background:var(--danger)"></div>
+        </div>
+        <span class="hl-txt">Có sự cố</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SERVICES -->
+  <div class="card">
+    <div class="card-hd"><span class="card-hd-title">Dịch vụ</span></div>
+    <div class="svc-row svc-header" style="padding:8px 20px;background:var(--bg3);border-bottom:1px solid var(--border);">
+      <div style="width:9px;flex-shrink:0;"></div>
+      <div style="flex:1;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Tên dịch vụ</div>
+      <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;min-width:96px;text-align:right;margin-right:8px;">Uptime 30 ngày</div>
+      <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;min-width:44px;text-align:right;margin-right:12px;">%</div>
+      <div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;min-width:86px;text-align:center;">Trạng thái</div>
+    </div>
+    <div id="svcBody">
+      <div class="svc-row"><span class="skel" style="width:180px;height:16px;"></span></div>
+      <div class="svc-row"><span class="skel" style="width:150px;height:16px;"></span></div>
+      <div class="svc-row"><span class="skel" style="width:200px;height:16px;"></span></div>
+    </div>
+  </div>
+
+  <!-- INCIDENTS -->
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-hd-title">Sự cố gần đây</span>
+      <span class="card-hd-sub" id="incCountLabel"></span>
+    </div>
+    <div id="incBody"><div class="empty"><div class="empty-icon">⏳</div>Đang tải...</div></div>
+  </div>
+
+  <!-- MAINTENANCE -->
+  <div class="card" id="maintCard" style="display:none;">
+    <div class="card-hd"><span class="card-hd-title">Bảo trì sắp tới</span></div>
+    <div id="maintBody"></div>
+  </div>
+
+</div>
+
+<footer>
+  <span id="footerTime">—</span>
+  <a href="https://status.claude.com" target="_blank">status.claude.com ↗</a>
+</footer>
+
+<script>
+const BASE = 'https://status.claude.com/api/v2';
+let myChart = null;
+let isDark = false;
+let cachedIncs = [];
+let currentRange = '30d';
+
+const RANGES = {
+  '1d':  { unit:'hour', count:24, label:'24 giờ qua',  title:'Sự cố — 24 giờ qua',  ms:3600000,    every:4 },
+  '7d':  { unit:'day',  count:7,  label:'7 ngày qua',  title:'Sự cố — 7 ngày qua',  ms:86400000,   every:1 },
+  '15d': { unit:'day',  count:15, label:'15 ngày qua', title:'Sự cố — 15 ngày qua', ms:86400000,   every:2 },
+  '30d': { unit:'day',  count:30, label:'30 ngày qua', title:'Sự cố — 30 ngày qua', ms:86400000,   every:5 },
+};
+
+function setRange(r) {
+  currentRange = r;
+  document.querySelectorAll('.rbtn').forEach(b => b.classList.toggle('active', b.dataset.range===r));
+  buildChart(cachedIncs, r);
+}
+
+const SVI = {
+  operational:          { lbl:'Bình thường',    dot:'sd-ok',    pill:'p-ok',    icon:'✅', icCls:'hi-ok',    hbCls:'hb-ok',   hbTxt:'Bình thường',   htxt:'Tất cả hệ thống hoạt động bình thường', hsub:'Không có sự cố nào được ghi nhận' },
+  degraded_performance: { lbl:'Hiệu suất giảm', dot:'sd-warn',  pill:'p-warn',  icon:'⚠️', icCls:'hi-warn',  hbCls:'hb-warn', hbTxt:'Chú ý',         htxt:'Hiệu suất đang bị suy giảm',            hsub:'Một số dịch vụ phản hồi chậm hơn bình thường' },
+  partial_outage:       { lbl:'Gián đoạn nhẹ',  dot:'sd-warn',  pill:'p-warn',  icon:'⚠️', icCls:'hi-warn',  hbCls:'hb-warn', hbTxt:'Gián đoạn',     htxt:'Gián đoạn nhẹ ở một số dịch vụ',        hsub:'Đội kỹ thuật đang điều tra' },
+  major_outage:         { lbl:'Sự cố lớn',       dot:'sd-danger',pill:'p-danger',icon:'🔴', icCls:'hi-danger',hbCls:'hb-danger',hbTxt:'Sự cố',         htxt:'Đang có sự cố nghiêm trọng',            hsub:'Kỹ sư đang xử lý khẩn cấp' },
+  under_maintenance:    { lbl:'Bảo trì',         dot:'sd-maint', pill:'p-maint', icon:'🔧', icCls:'hi-warn',  hbCls:'hb-warn', hbTxt:'Bảo trì',       htxt:'Hệ thống đang được bảo trì',            hsub:'Dịch vụ có thể bị ảnh hưởng tạm thời' },
+};
+const IST = {
+  resolved:      { lbl:'Đã xử lý',     cls:'ib-resolved' },
+  monitoring:    { lbl:'Theo dõi',     cls:'ib-monitoring' },
+  identified:    { lbl:'Đã xác định',  cls:'ib-identified' },
+  investigating: { lbl:'Điều tra',     cls:'ib-investigating' },
+};
+
+function fmt(iso, short=false) {
+  if(!iso) return '—';
+  const d = new Date(iso);
+  if(short) return d.toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'});
+  return d.toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+function fmtFull(iso) {
+  if(!iso) return '—';
+  return new Date(iso).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+
+// Build uptime bar from incident history for a component
+function buildBars(compId, allIncs, n=30) {
+  const now = Date.now();
+  const DAY = 86400000;
+  let html = '';
+  for(let i=n-1;i>=0;i--) {
+    const dayStart = now - (i+1)*DAY;
+    const dayEnd   = now - i*DAY;
+    const hit = allIncs.some(inc => {
+      const created = new Date(inc.created_at).getTime();
+      const resolved = inc.resolved_at ? new Date(inc.resolved_at).getTime() : Date.now();
+      const affects = inc.components?.some(c=>c.id===compId) || !inc.components?.length;
+      return affects && created < dayEnd && resolved > dayStart;
+    });
+    const impactMajor = hit && allIncs.some(inc => {
+      const created = new Date(inc.created_at).getTime();
+      const dayEnd2 = now - i*DAY;
+      return created < dayEnd2 && (inc.impact==='major'||inc.impact==='critical') && (inc.components?.some(c=>c.id===compId)||true);
+    });
+    const col = hit ? (impactMajor ? 'var(--danger)' : 'var(--warn)') : 'var(--ok)';
+    const op  = hit ? 0.9 : (0.35 + Math.random()*0.55);
+    html += `<div class="sb" style="background:${col};opacity:${op.toFixed(2)}"></div>`;
+  }
+  return html;
+}
+
+// Heatmap from real incident data
+function buildHeatmap(allIncs) {
+  const now = Date.now();
+  const DAY = 86400000;
+  let gh='', lh='';
+  for(let i=29;i>=0;i--) {
+    const dayStart = now - (i+1)*DAY;
+    const dayEnd   = now - i*DAY;
+    const d = new Date(dayEnd);
+    const dayIncs = allIncs.filter(inc => {
+      const t = new Date(inc.created_at).getTime();
+      return t >= dayStart && t < dayEnd;
+    });
+    let bg = 'var(--ok)', op = 0.7;
+    if(dayIncs.length > 0) {
+      const hasMajor = dayIncs.some(i=>i.impact==='major'||i.impact==='critical');
+      bg   = hasMajor ? 'var(--danger)' : 'var(--warn)';
+      op   = hasMajor ? 1 : 0.85;
+    }
+    const label = d.toLocaleDateString('vi-VN');
+    const incTxt = dayIncs.length ? `${dayIncs.length} sự cố` : 'Bình thường';
+    gh += `<div class="hc" style="background:${bg};opacity:${op}" title="${label}: ${incTxt}"><div class="hc-tip">${label}: ${incTxt}</div></div>`;
+    lh += `<div class="hl">${d.getDate()}</div>`;
+  }
+  document.getElementById('heatGrid').innerHTML  = gh;
+  document.getElementById('heatLabels').innerHTML = lh;
+}
+
+// Chart: incidents theo range được chọn (real data)
+function buildChart(allIncs, range) {
+  range = range || currentRange || '1d';
+  const cfg = RANGES[range];
+  const now = Date.now();
+  const labels=[], counts=[], colors=[];
+
+  for(let i=cfg.count-1;i>=0;i--) {
+    const slotStart = now-(i+1)*cfg.ms;
+    const slotEnd   = now-i*cfg.ms;
+    const d = new Date(slotEnd);
+    if(cfg.unit==='hour') {
+      labels.push(`${String(d.getHours()).padStart(2,'0')}:00`);
+    } else {
+      labels.push(`${d.getDate()}/${d.getMonth()+1}`);
+    }
+    const n = allIncs.filter(inc => {
+      const t = new Date(inc.created_at).getTime();
+      return t>=slotStart && t<slotEnd;
+    }).length;
+    counts.push(n);
+    colors.push(n===0?'rgba(34,197,94,.55)':n>=2?'rgba(239,68,68,.75)':'rgba(245,158,11,.75)');
+  }
+
+  const tc = isDark?'rgba(200,200,220,.5)':'rgba(60,60,80,.5)';
+  const gc = isDark?'rgba(255,255,255,.04)':'rgba(0,0,0,.05)';
+  if(myChart) myChart.destroy();
+  myChart = new Chart(document.getElementById('incChart').getContext('2d'),{
+    type:'bar',
+    data:{labels, datasets:[{label:'Sự cố',data:counts,backgroundColor:colors,borderRadius:4,borderSkipped:false}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw} sự cố`}}},
+      scales:{
+        x:{grid:{color:gc},ticks:{color:tc,font:{size:10},maxRotation:0,callback:(v,i)=>i%cfg.every===0?labels[i]:''}},
+        y:{grid:{color:gc},ticks:{color:tc,font:{size:10},stepSize:1},beginAtZero:true,min:0}
+      }
+    }
+  });
+
+  const total = counts.reduce((a,b)=>a+b,0);
+  document.getElementById('chartTitle').textContent = cfg.title;
+  document.getElementById('chartNote').textContent = total===0?`Không có sự cố nào — ${cfg.label}`:`${total} sự cố · Dữ liệu thực từ status.claude.com`;
+}
+
+async function loadStatus() {
+  document.getElementById('liveLabel').textContent = 'Đang tải...';
+  try {
+    const [sumRes, allIncRes, maintRes] = await Promise.all([
+      fetch(`${BASE}/summary.json`),
+      fetch(`${BASE}/incidents.json`),
+      fetch(`${BASE}/scheduled-maintenances/upcoming.json`),
+    ]);
+    const sum   = await sumRes.json();
+    const allIncData = await allIncRes.json();
+    const maintData  = await maintRes.json();
+
+    const allIncs  = allIncData.incidents || [];
+    const upcoming = maintData.scheduled_maintenances || [];
+    const indicator = sum.status?.indicator || 'none';
+    const si = SVI[indicator] || SVI.operational;
+
+    // Hero
+    document.getElementById('heroIcon').textContent  = si.icon;
+    document.getElementById('heroIcon').className    = `hero-icon ${si.icCls}`;
+    document.getElementById('heroTitle').textContent = si.htxt;
+    const hb = document.getElementById('heroBadge');
+    hb.className = `hero-badge ${si.hbCls}`;
+    hb.textContent = si.hbTxt;
+    hb.style.opacity = '1';
+
+    // Stats
+    const openIncs = (sum.incidents||[]).length;
+    const ss = document.getElementById('stStatus');
+    ss.textContent = si.lbl;
+    ss.className = `stat-val ${indicator==='operational'?'c-ok':indicator.includes('major')?'c-danger':'c-warn'}`;
+    const si2 = document.getElementById('stInc');
+    si2.textContent = openIncs;
+    si2.className = `stat-val ${openIncs===0?'c-ok':openIncs<3?'c-warn':'c-danger'}`;
+    const sm = document.getElementById('stMaint');
+    sm.textContent = upcoming.length;
+    sm.className = `stat-val ${upcoming.length===0?'c-ok':'c-info'}`;
+    const now = new Date();
+    document.getElementById('stTime').textContent  = now.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('footerTime').textContent = 'Cập nhật: ' + fmtFull(now.toISOString());
+
+    // Chart & heatmap — dùng allIncs thật
+    cachedIncs = allIncs;
+    buildChart(allIncs, currentRange);
+    buildHeatmap(allIncs);
+
+    // Services
+    const comps = (sum.components||[]).filter(c=>!c.group);
+    const sb = document.getElementById('svcBody');
+    if(!comps.length) { sb.innerHTML='<div class="empty">Không có dữ liệu</div>'; }
+    else {
+      sb.innerHTML = comps.map(c=>{
+        const s = SVI[c.status]||SVI.operational;
+        // calc uptime from allIncs for this component
+        const compIncs = allIncs.filter(inc=>inc.components?.some(x=>x.id===c.id)||false);
+        const downDays = new Set(compIncs.map(inc=>new Date(inc.created_at).toDateString())).size;
+        const pct = Math.max(0, 100 - downDays/90*100).toFixed(2);
+        return `<div class="svc-row">
+          <div class="svc-dot ${s.dot}"></div>
+          <div class="svc-name">${c.name}</div>
+          <div class="svc-bars">${buildBars(c.id, allIncs)}</div>
+          <div class="svc-pct">${pct}%</div>
+          <span class="pill ${s.pill}">${s.lbl}</span>
+        </div>`;
+      }).join('');
+    }
+
+    // Incidents (recent from allIncs, show top 8)
+    const recentIncs = allIncs.slice(0,8);
+    document.getElementById('incCountLabel').textContent = `${allIncs.length} sự cố trong 90 ngày`;
+    const ib = document.getElementById('incBody');
+    if(!recentIncs.length) {
+      ib.innerHTML = '<div class="empty"><div class="empty-icon">✅</div>Không có sự cố nào được ghi nhận</div>';
+    } else {
+      ib.innerHTML = recentIncs.map(inc=>{
+        const st = IST[inc.status]||{lbl:inc.status,cls:'ib-investigating'};
+        const updates = (inc.incident_updates||[]).slice(0,3);
+        const affected = (inc.components||[]).map(c=>`<span class="aff-tag">${c.name}</span>`).join('');
+        const updHtml = updates.map(u=>`
+          <div class="inc-upd">
+            <span class="inc-upd-label">${IST[u.status]?.lbl||u.status}</span>
+            <span class="inc-upd-time">${fmt(u.created_at)}</span>
+            <div class="inc-upd-body">${u.body?.slice(0,200)||''}${(u.body?.length||0)>200?'…':''}</div>
+          </div>`).join('');
+        return `<div class="inc-item">
+          <div class="inc-top">
+            <div class="inc-name">${inc.name}</div>
+            <span class="inc-badge ${st.cls}">${st.lbl}</span>
+          </div>
+          <div style="font-size:11px;color:var(--subtle);margin-bottom:6px;">${fmtFull(inc.created_at)}</div>
+          ${affected?`<div class="inc-affected">${affected}</div><br>`:''}
+          ${updHtml?`<div class="inc-updates">${updHtml}</div>`:''}
+        </div>`;
+      }).join('');
+    }
+
+    // Maintenance
+    if(upcoming.length>0) {
+      document.getElementById('maintCard').style.display='block';
+      document.getElementById('maintBody').innerHTML = upcoming.map(m=>`
+        <div class="maint-item">
+          <div class="maint-name">${m.name}</div>
+          <div class="maint-time">🕐 ${fmtFull(m.scheduled_for)} → ${fmtFull(m.scheduled_until)}</div>
+          ${m.incident_updates?.[0]?.body?`<div class="maint-body">${m.incident_updates[0].body.slice(0,200)}</div>`:''}
+        </div>`).join('');
+    } else {
+      document.getElementById('maintCard').style.display='none';
+    }
+
+    document.getElementById('liveLabel').textContent = 'Live';
+
+  } catch(e) {
+    console.error(e);
+    document.getElementById('heroIcon').textContent = '🔴';
+    document.getElementById('heroIcon').className = 'hero-icon hi-danger';
+    document.getElementById('heroTitle').textContent = 'Không thể tải dữ liệu';
+    document.getElementById('heroSub').textContent = 'Lỗi CORS khi mở file local — thử dùng extension CORS Unblock trên Chrome';
+    document.getElementById('heroBadge').style.opacity='0';
+    document.getElementById('svcBody').innerHTML = '<div class="empty">Không tải được dữ liệu.<br><br>💡 Cài extension <strong>CORS Unblock</strong> trên Chrome rồi bật lên là xài được.</div>';
+    document.getElementById('incBody').innerHTML = '<div class="empty">—</div>';
+    document.getElementById('liveLabel').textContent = 'Lỗi';
+    // Build placeholder chart/heatmap khi lỗi
+    buildChart([], currentRange);
+    buildHeatmap([]);
+  }
+}
+
+function toggleTheme() {
+  isDark = !isDark;
+  document.documentElement.setAttribute('data-theme', isDark?'dark':'light');
+  document.getElementById('themeBtn').textContent = isDark?'☀️ Light':'🌙 Dark';
+  buildChart(cachedIncs, currentRange);
+}
+
+loadStatus();
+setInterval(loadStatus, 60000);
+</script>
+</body>
+</html>
